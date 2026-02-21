@@ -1,0 +1,14 @@
+# YouTube视频转文章工具依赖
+
+# 字幕抓取和视频下载
+yt-dlp>=2024.0.0
+
+# 智谱AI SDK
+zhipuai>=2.0.0
+
+# 环境变量管理（可选）
+python-dotenv>=1.0.0
+
+# 测试框架
+pytest>=8.0.0
+pytest-cov>=4.0.0

@@ -1,0 +1,17 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ffmpeg:*)",
+      "Bash(python -m pytest:*)",
+      "Bash(python:*)",
+      "Bash(yt-dlp:*)",
+      "Bash(dir:*)",
+      "Bash(ping:*)",
+      "Bash(git add:*)"
+    ]
+  },
+  "enableAllProjectMcpServers": true,
+  "enabledMcpjsonServers": [
+    "kindly-web-search"
+  ]
+}

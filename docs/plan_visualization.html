@@ -1,0 +1,942 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GIF质量改进计划 - 技术文档</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+SC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #0a0a0a;
+            --bg-secondary: #111111;
+            --bg-tertiary: #1a1a1a;
+            --text-primary: #e4e4e7;
+            --text-secondary: #a1a1aa;
+            --text-muted: #52525b;
+            --accent-primary: #00d4ff;
+            --accent-secondary: #0099cc;
+            --accent-glow: rgba(0, 212, 255, 0.15);
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --border: #27272a;
+            --font-sans: 'Noto Sans SC', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+            overflow-x: hidden;
+        }
+
+        /* Background pattern */
+        .bg-pattern {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(90deg, var(--bg-tertiary) 1px, transparent 1px),
+                linear-gradient(var(--bg-tertiary) 1px, transparent 1px);
+            background-size: 50px 50px;
+            opacity: 0.3;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 0 20px;
+            position: relative;
+            z-index: 1;
+        }
+
+        /* Header */
+        .header {
+            padding: 60px 0 40px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 60px;
+        }
+
+        .header-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            background: var(--accent-glow);
+            border: 1px solid var(--accent-primary);
+            border-radius: 20px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            color: var(--accent-primary);
+            margin-bottom: 20px;
+        }
+
+        .header-badge::before {
+            content: '';
+            width: 6px;
+            height: 6px;
+            background: var(--accent-primary);
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .header h1 {
+            font-size: clamp(32px, 6vw, 56px);
+            font-weight: 900;
+            letter-spacing: -0.02em;
+            margin-bottom: 16px;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--text-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .header-desc {
+            font-size: 18px;
+            color: var(--text-secondary);
+            max-width: 600px;
+        }
+
+        /* Section */
+        .section {
+            margin-bottom: 80px;
+        }
+
+        .section-title {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            margin-bottom: 32px;
+        }
+
+        .section-number {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--accent-primary);
+            padding: 4px 10px;
+            background: var(--accent-glow);
+            border-radius: 4px;
+        }
+
+        .section-title h2 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+        }
+
+        /* Cards */
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 32px;
+            margin-bottom: 24px;
+        }
+
+        .card-title {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 20px;
+            color: var(--text-primary);
+        }
+
+        /* Comparison Grid */
+        .comparison-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 24px;
+        }
+
+        .comparison-card {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .comparison-card.before {
+            border-color: var(--text-muted);
+        }
+
+        .comparison-card.after {
+            border-color: var(--accent-primary);
+        }
+
+        .comparison-card.after::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--accent-primary), var(--accent-secondary));
+        }
+
+        .comparison-label {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            font-family: var(--font-mono);
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .comparison-card.before .comparison-label {
+            background: var(--bg-secondary);
+            color: var(--text-muted);
+        }
+
+        .comparison-card.after .comparison-label {
+            background: var(--accent-glow);
+            color: var(--accent-primary);
+        }
+
+        .comparison-value {
+            font-family: var(--font-mono);
+            font-size: 42px;
+            font-weight: 700;
+            margin: 20px 0;
+        }
+
+        .comparison-value span {
+            font-size: 18px;
+            color: var(--text-secondary);
+            font-weight: 400;
+        }
+
+        .comparison-desc {
+            color: var(--text-secondary);
+            font-size: 14px;
+        }
+
+        .comparison-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
+
+        .comparison-card.before .comparison-icon {
+            background: var(--bg-secondary);
+        }
+
+        .comparison-card.after .comparison-icon {
+            background: var(--accent-glow);
+        }
+
+        /* Flow Chart */
+        .flow-container {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 24px;
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            overflow-x: auto;
+        }
+
+        .flow-step {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            min-width: 100px;
+        }
+
+        .flow-step-icon {
+            width: 56px;
+            height: 56px;
+            background: var(--bg-secondary);
+            border: 2px solid var(--border);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .flow-step.new .flow-step-icon {
+            border-color: var(--accent-primary);
+            background: var(--accent-glow);
+        }
+
+        .flow-step-text {
+            font-size: 13px;
+            font-weight: 500;
+            text-align: center;
+            color: var(--text-secondary);
+        }
+
+        .flow-step.new .flow-step-text {
+            color: var(--accent-primary);
+        }
+
+        .flow-arrow {
+            font-size: 24px;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        /* Parameters Table */
+        .params-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .params-table th,
+        .params-table td {
+            padding: 16px 20px;
+            text-align: left;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .params-table th {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .params-table td {
+            font-size: 15px;
+        }
+
+        .params-table tr:last-child th,
+        .params-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .param-value {
+            font-family: var(--font-mono);
+            color: var(--accent-primary);
+        }
+
+        .param-change {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-family: var(--font-mono);
+            font-size: 12px;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .param-change.increase {
+            background: rgba(34, 197, 94, 0.1);
+            color: var(--success);
+        }
+
+        .param-change.decrease {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+        }
+
+        /* Subtitle Visualization */
+        .subtitle-demo {
+            background: var(--bg-tertiary);
+            border-radius: 12px;
+            padding: 32px;
+        }
+
+        .subtitle-preview {
+            max-width: 420px;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .subtitle-frame {
+            aspect-ratio: 16 / 9;
+            background: linear-gradient(135deg, #2a2a2a 0%, #1a1a1a 100%);
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            border: 2px solid var(--border);
+        }
+
+        .subtitle-frame-content {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .subtitle-placeholder {
+            width: 80%;
+            height: 60%;
+            background: repeating-linear-gradient(
+                45deg,
+                var(--bg-secondary),
+                var(--bg-secondary) 10px,
+                var(--bg-primary) 10px,
+                var(--bg-primary) 20px
+            );
+            border-radius: 8px;
+        }
+
+        .subtitle-overlay {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            max-width: 90%;
+        }
+
+        .subtitle-text-box {
+            background: rgba(0, 0, 0, 0.5);
+            padding: 8px 16px;
+            border-radius: 6px;
+            border: 2px solid rgba(0, 0, 0, 0.8);
+        }
+
+        .subtitle-text {
+            font-size: 16px;
+            color: white;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .subtitle-specs {
+            margin-top: 24px;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+        }
+
+        .subtitle-spec {
+            background: var(--bg-secondary);
+            padding: 12px 16px;
+            border-radius: 8px;
+        }
+
+        .subtitle-spec-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 4px;
+        }
+
+        .subtitle-spec-value {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            color: var(--text-primary);
+        }
+
+        .subtitle-spec-value .accent {
+            color: var(--accent-primary);
+        }
+
+        /* Size Control Flow */
+        .size-flow {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .size-step {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 16px 20px;
+            background: var(--bg-tertiary);
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .size-step:first-child {
+            border-color: var(--success);
+            background: rgba(34, 197, 94, 0.05);
+        }
+
+        .size-step-number {
+            font-family: var(--font-mono);
+            font-size: 14px;
+            font-weight: 700;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--bg-secondary);
+            border-radius: 6px;
+            color: var(--text-secondary);
+        }
+
+        .size-step:first-child .size-step-number {
+            background: var(--success);
+            color: white;
+        }
+
+        .size-step-content {
+            flex: 1;
+        }
+
+        .size-step-title {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+
+        .size-step-desc {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .size-step-result {
+            font-family: var(--font-mono);
+            font-size: 12px;
+            padding: 6px 12px;
+            background: var(--bg-secondary);
+            border-radius: 6px;
+            color: var(--text-secondary);
+        }
+
+        .size-step:first-child .size-step-result {
+            background: rgba(34, 197, 94, 0.1);
+            color: var(--success);
+        }
+
+        /* Checklist */
+        .checklist {
+            display: grid;
+            gap: 12px;
+        }
+
+        .checklist-item {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            background: var(--bg-tertiary);
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .checklist-item:hover {
+            background: var(--bg-secondary);
+        }
+
+        .checklist-checkbox {
+            width: 20px;
+            height: 20px;
+            border: 2px solid var(--border);
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .checklist-item.checked .checklist-checkbox {
+            background: var(--accent-primary);
+            border-color: var(--accent-primary);
+        }
+
+        .checklist-checkbox::after {
+            content: '✓';
+            font-size: 12px;
+            color: var(--bg-primary);
+            opacity: 0;
+        }
+
+        .checklist-item.checked .checklist-checkbox::after {
+            opacity: 1;
+        }
+
+        .checklist-text {
+            flex: 1;
+            font-size: 14px;
+        }
+
+        /* Footer */
+        .footer {
+            padding: 40px 0;
+            border-top: 1px solid var(--border);
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 14px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 32px;
+            }
+
+            .comparison-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .flow-container {
+                flex-direction: column;
+            }
+
+            .flow-arrow {
+                transform: rotate(90deg);
+            }
+
+            .subtitle-specs {
+                grid-template-columns: 1fr;
+            }
+
+            .params-table {
+                font-size: 14px;
+            }
+
+            .params-table th,
+            .params-table td {
+                padding: 12px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+
+    <div class="container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-badge">技术规格文档 v2.0</div>
+            <h1>GIF质量改进计划</h1>
+            <p class="header-desc">延长时长、嵌入中文字幕、智能文件大小控制</p>
+        </header>
+
+        <!-- Section 1: Before/After Comparison -->
+        <section class="section">
+            <div class="section-title">
+                <span class="section-number">01</span>
+                <h2>改进前后对比</h2>
+            </div>
+            <div class="comparison-grid">
+                <div class="comparison-card before">
+                    <span class="comparison-label">Before</span>
+                    <div class="comparison-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="2" y="2" width="20" height="20" rx="4"/>
+                        </svg>
+                    </div>
+                    <div class="card-title">当前GIF</div>
+                    <div class="comparison-value">6<span>秒</span></div>
+                    <p class="comparison-desc">时长较短，难以完整展示动作细节</p>
+                </div>
+                <div class="comparison-card after">
+                    <span class="comparison-label">After</span>
+                    <div class="comparison-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="2">
+                            <rect x="2" y="2" width="20" height="20" rx="4"/>
+                            <path d="M9 12l2 2 4-4"/>
+                        </svg>
+                    </div>
+                    <div class="card-title">优化后GIF</div>
+                    <div class="comparison-value">10<span>秒</span></div>
+                    <p class="comparison-desc">时长延长67%，完整展示动作过程</p>
+                </div>
+                <div class="comparison-card before">
+                    <span class="comparison-label">Before</span>
+                    <div class="comparison-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M8 12h8"/>
+                        </svg>
+                    </div>
+                    <div class="card-title">无字幕</div>
+                    <div class="comparison-value">--</div>
+                    <p class="comparison-desc">缺少文字提示，理解困难</p>
+                </div>
+                <div class="comparison-card after">
+                    <span class="comparison-label">After</span>
+                    <div class="comparison-icon">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#00d4ff" stroke-width="2">
+                            <path d="M8 12h8m-4 4v4"/>
+                            <rect x="2" y="2" width="20" height="20" rx="4"/>
+                        </svg>
+                    </div>
+                    <div class="card-title">中文字幕</div>
+                    <div class="comparison-value">CN</div>
+                    <p class="comparison-desc">嵌入翻译后的中文字幕</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 2: Processing Flow -->
+        <section class="section">
+            <div class="section-title">
+                <span class="section-number">02</span>
+                <h2>处理流程</h2>
+            </div>
+            <div class="card">
+                <div class="flow-container">
+                    <div class="flow-step">
+                        <div class="flow-step-icon">📹</div>
+                        <span class="flow-step-text">下载视频</span>
+                    </div>
+                    <span class="flow-arrow">→</span>
+                    <div class="flow-step">
+                        <div class="flow-step-icon">✂️</div>
+                        <span class="flow-step-text">裁剪片段</span>
+                    </div>
+                    <span class="flow-arrow">→</span>
+                    <div class="flow-step">
+                        <div class="flow-step-icon">📝</div>
+                        <span class="flow-step-text">断句处理</span>
+                    </div>
+                    <span class="flow-arrow">→</span>
+                    <div class="flow-step new">
+                        <div class="flow-step-icon">🌐</div>
+                        <span class="flow-step-text">AI翻译</span>
+                    </div>
+                    <span class="flow-arrow">→</span>
+                    <div class="flow-step new">
+                        <div class="flow-step-icon">🎬</div>
+                        <span class="flow-step-text">生成GIF</span>
+                    </div>
+                </div>
+                <p style="margin-top: 16px; color: var(--text-secondary); font-size: 14px;">
+                    <span style="color: var(--accent-primary);">▲</span> 新增步骤：使用智谱AI将英文字幕翻译成中文
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 3: Parameters -->
+        <section class="section">
+            <div class="section-title">
+                <span class="section-number">03</span>
+                <h2>GIF参数配置</h2>
+            </div>
+            <div class="card">
+                <table class="params-table">
+                    <thead>
+                        <tr>
+                            <th>参数</th>
+                            <th>原值</th>
+                            <th>新值</th>
+                            <th>变化</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>时长</td>
+                            <td class="param-value">6秒</td>
+                            <td class="param-value">10秒</td>
+                            <td><span class="param-change increase">↑ +67%</span></td>
+                        </tr>
+                        <tr>
+                            <td>帧率</td>
+                            <td class="param-value">15 fps</td>
+                            <td class="param-value">12 fps</td>
+                            <td><span class="param-change decrease">↓ -20%</span></td>
+                        </tr>
+                        <tr>
+                            <td>宽度</td>
+                            <td class="param-value">480 px</td>
+                            <td class="param-value">420 px</td>
+                            <td><span class="param-change decrease">↓ -12.5%</span></td>
+                        </tr>
+                        <tr>
+                            <td>最大文件</td>
+                            <td class="param-value">无限制</td>
+                            <td class="param-value">5 MB</td>
+                            <td><span class="param-change">新增限制</span></td>
+                        </tr>
+                        <tr>
+                            <td>字幕</td>
+                            <td class="param-value">无</td>
+                            <td class="param-value">中文</td>
+                            <td><span class="param-change increase">↑ 新增</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Section 4: Subtitle Style -->
+        <section class="section">
+            <div class="section-title">
+                <span class="section-number">04</span>
+                <h2>字幕样式可视化</h2>
+            </div>
+            <div class="card">
+                <div class="subtitle-demo">
+                    <div class="subtitle-preview">
+                        <div class="subtitle-frame">
+                            <div class="subtitle-frame-content">
+                                <div class="subtitle-placeholder"></div>
+                            </div>
+                            <div class="subtitle-overlay">
+                                <div class="subtitle-text-box">
+                                    <div class="subtitle-text">注意身体重心保持平衡</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="subtitle-specs">
+                        <div class="subtitle-spec">
+                            <div class="subtitle-spec-label">画面宽度</div>
+                            <div class="subtitle-spec-value"><span class="accent">420</span> 像素</div>
+                        </div>
+                        <div class="subtitle-spec">
+                            <div class="subtitle-spec-label">字体大小</div>
+                            <div class="subtitle-spec-value"><span class="accent">20</span> 像素</div>
+                        </div>
+                        <div class="subtitle-spec">
+                            <div class="subtitle-spec-label">背景透明度</div>
+                            <div class="subtitle-spec-value"><span class="accent">50%</span> 黑色</div>
+                        </div>
+                        <div class="subtitle-spec">
+                            <div class="subtitle-spec-label">位置</div>
+                            <div class="subtitle-spec-value">底部 <span class="accent">15</span>px</div>
+                        </div>
+                        <div class="subtitle-spec">
+                            <div class="subtitle-spec-label">字体颜色</div>
+                            <div class="subtitle-spec-value"><span class="accent">白色</span></div>
+                        </div>
+                        <div class="subtitle-spec">
+                            <div class="subtitle-spec-label">边框</div>
+                            <div class="subtitle-spec-value"><span class="accent">2</span> px 黑色</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 5: File Size Control -->
+        <section class="section">
+            <div class="section-title">
+                <span class="section-number">05</span>
+                <h2>文件大小控制逻辑</h2>
+            </div>
+            <div class="card">
+                <div class="size-flow">
+                    <div class="size-step">
+                        <div class="size-step-number">1</div>
+                        <div class="size-step-content">
+                            <div class="size-step-title">尝试最高质量</div>
+                            <div class="size-step-desc">12帧/秒 + 420像素宽</div>
+                        </div>
+                        <div class="size-step-result">如果 ≤5MB ✓ 直接使用</div>
+                    </div>
+                    <div class="size-step">
+                        <div class="size-step-number">2</div>
+                        <div class="size-step-content">
+                            <div class="size-step-title">降低帧率</div>
+                            <div class="size-step-desc">10帧/秒 (约减少17%)</div>
+                        </div>
+                        <div class="size-step-result">仅当 >5MB 时继续</div>
+                    </div>
+                    <div class="size-step">
+                        <div class="size-step-number">3</div>
+                        <div class="size-step-content">
+                            <div class="size-step-title">继续降低帧率</div>
+                            <div class="size-step-desc">8帧/秒 (约减少33%)</div>
+                        </div>
+                        <div class="size-step-result">仅当 >5MB 时继续</div>
+                    </div>
+                    <div class="size-step">
+                        <div class="size-step-number">4</div>
+                        <div class="size-step-content">
+                            <div class="size-step-title">最低帧率</div>
+                            <div class="size-step-desc">6帧/秒 (约减少50%)</div>
+                        </div>
+                        <div class="size-step-result">仅当 >5MB 时继续</div>
+                    </div>
+                    <div class="size-step">
+                        <div class="size-step-number">5</div>
+                        <div class="size-step-content">
+                            <div class="size-step-title">降低分辨率</div>
+                            <div class="size-step-desc">380像素 → 320像素</div>
+                        </div>
+                        <div class="size-step-result">最后手段</div>
+                    </div>
+                </div>
+                <p style="margin-top: 20px; padding: 16px; background: rgba(34, 197, 94, 0.05); border-radius: 8px; color: var(--success); font-size: 14px;">
+                    ✓ 智能策略：首次尝试成功则保持最高质量，仅在必要时降级
+                </p>
+            </div>
+        </section>
+
+        <!-- Section 6: Verification Checklist -->
+        <section class="section">
+            <div class="section-title">
+                <span class="section-number">06</span>
+                <h2>验证清单</h2>
+            </div>
+            <div class="card">
+                <div class="checklist">
+                    <div class="checklist-item">
+                        <div class="checklist-checkbox"></div>
+                        <span class="checklist-text">GIF时长约10秒</span>
+                    </div>
+                    <div class="checklist-item">
+                        <div class="checklist-checkbox"></div>
+                        <span class="checklist-text">GIF中有中文字幕（半透明黑色背景）</span>
+                    </div>
+                    <div class="checklist-item">
+                        <div class="checklist-checkbox"></div>
+                        <span class="checklist-text">每个GIF文件大小 ≤ 5MB</span>
+                    </div>
+                    <div class="checklist-item">
+                        <div class="checklist-checkbox"></div>
+                        <span class="checklist-text">中文字幕清晰可读</span>
+                    </div>
+                    <div class="checklist-item">
+                        <div class="checklist-checkbox"></div>
+                        <span class="checklist-text">画质保持清晰</span>
+                    </div>
+                    <div class="checklist-item">
+                        <div class="checklist-checkbox"></div>
+                        <span class="checklist-text">字幕与视频内容同步</span>
+                    </div>
+                    <div class="checklist-item">
+                        <div class="checklist-checkbox"></div>
+                        <span class="checklist-text">如果文件≤5MB，质量未被降低</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>技术文档 · GIF质量改进计划 · 生成时间: <span id="current-date"></span></p>
+        </footer>
+    </div>
+
+    <script>
+        // Set current date
+        document.getElementById('current-date').textContent = new Date().toLocaleDateString('zh-CN');
+
+        // Checklist interaction
+        document.querySelectorAll('.checklist-item').forEach(item => {
+            item.addEventListener('click', () => {
+                item.classList.toggle('checked');
+            });
+        });
+    </script>
+</body>
+</html>
